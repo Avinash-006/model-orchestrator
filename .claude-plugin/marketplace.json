@@ -1,0 +1,6 @@
+{
+  "name": "model-orchestrator",
+  "owner": { "name": "Avinash-006" },
+  "description": "Model Orchestrator: route the orchestrator, workers and naming to the Claude models you choose.",
+  "plugins": [{ "name": "model-orchestrator", "source": "./" }]
+}

@@ -1,0 +1,119 @@
+{
+  "name": "model-orchestrator",
+  "version": "0.1.0",
+  "description": "Route the orchestrator, subagent workers and naming to the Claude models you choose, with billing protection.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "preset": {
+      "type": "string",
+      "title": "Model preset",
+      "description": "economy, balanced, advanced, max-quality, custom (use the three role rows), or standard (orchestration off).",
+      "default": "balanced",
+      "options": [
+        "economy",
+        "balanced",
+        "advanced",
+        "max-quality",
+        "custom",
+        "standard"
+      ]
+    },
+    "orchestrator": {
+      "type": "string",
+      "title": "Orchestrator model",
+      "description": "Main-loop model when the preset is custom.",
+      "default": "opus",
+      "options": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    "worker": {
+      "type": "string",
+      "title": "Worker model",
+      "description": "Subagent model when the preset is custom.",
+      "default": "sonnet",
+      "options": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    "naming": {
+      "type": "string",
+      "title": "Naming model",
+      "description": "Model for titles and names when naming mode is model and the preset is custom.",
+      "default": "haiku",
+      "options": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku"
+      ]
+    },
+    "billingPolicy": {
+      "type": "string",
+      "title": "Billing protection",
+      "description": "subscription-only never routes to usage that may be paid; ask confirms first; allow-paid permits it within the spend limit.",
+      "default": "subscription-only",
+      "options": [
+        "subscription-only",
+        "ask",
+        "allow-paid"
+      ]
+    },
+    "strategy": {
+      "type": "string",
+      "title": "Execution strategy",
+      "description": "How much the orchestrator is told to delegate.",
+      "default": "balanced",
+      "options": [
+        "conservative",
+        "balanced",
+        "aggressive",
+        "adaptive"
+      ]
+    },
+    "autoFallback": {
+      "type": "boolean",
+      "title": "Automatic fallback",
+      "description": "Fall back to the next model down (Fable, Opus, Sonnet, Haiku), only to models approved in /models.",
+      "default": false
+    },
+    "spendLimitUsd": {
+      "type": "number",
+      "title": "Spend limit (USD, estimate)",
+      "description": "Under allow-paid, stop routing once the session's estimated cost reaches this. 0 means no limit.",
+      "default": 0
+    },
+    "maxParallelWorkers": {
+      "type": "number",
+      "title": "Max parallel workers",
+      "description": "Subagents allowed to run at once.",
+      "default": 4
+    },
+    "namingMode": {
+      "type": "string",
+      "title": "Naming mode",
+      "description": "model asks the naming model (Haiku by default) for the session title; local names with no model call.",
+      "default": "model",
+      "options": [
+        "local",
+        "model"
+      ]
+    },
+    "showIndicator": {
+      "type": "boolean",
+      "title": "Show model indicator",
+      "description": "The one-line band above the prompt.",
+      "default": true
+    }
+  },
+  "author": {
+    "name": "Avinash-006"
+  },
+  "homepage": "https://github.com/Avinash-006/model-orchestrator"
+}
