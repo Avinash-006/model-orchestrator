@@ -49,7 +49,10 @@ export async function refreshFacts($: EngineInterface, force = false): Promise<F
   const storedAttest = ((await $.store.get(attestKey(accountKey))) ?? {}) as Record<string, unknown>
   const attest: Partial<Record<Family, Attestation>> = {}
   for (const f of FAMILIES) {
-    const a = storedAttest[f]
+    // Positive Fable confirmations are session-only. Never inherit an old promotion from storage.
+    const a = f === 'fable'
+      ? (sameAccount ? old?.attest.fable : undefined) ?? (storedAttest.fable === 'paid' || storedAttest.fable === 'promo-credits' ? storedAttest.fable : undefined)
+      : storedAttest[f]
     if (a === 'included' || a === 'promotional' || a === 'promo-credits' || a === 'paid') attest[f] = a
   }
   const next: Facts = {
@@ -68,6 +71,11 @@ export async function refreshFacts($: EngineInterface, force = false): Promise<F
   }
   await update($, FACTS, () => next)
   return next
+}
+
+export async function confirmFable($: EngineInterface, access: 'included' | 'promotional' | undefined) {
+  await refreshFacts($, true)
+  await update($, FACTS, f => f ? { ...f, attest: { ...f.attest, fable: access } } : f)
 }
 
 export async function observe($: EngineInterface, family: Family, o: Observation) {

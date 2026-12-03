@@ -52,14 +52,16 @@ Start a new session afterwards. You'll see a chip such as `Opus / Sonnet / Haiku
 
 ## Billing protection
 
-Every model can be picked for every role. Under the default **Subscription only** policy, the mod holds a model back only when there's evidence a request would be paid:
+Every model can be picked for every role. Under the default **Subscription only** policy, Fable is blocked unless you confirm that it is included in your plan or available through direct promotional access. For the current session, use `/models fable included` or `/models fable promotional` only after checking your account. Promotional credits are not direct promotional access. Use `/models fable clear` if your access changes. The mod cannot automatically detect when a promotion ends.
+
+For all models, these known signs of paid usage override access confirmations:
 - the provider answered a request with a `billing_error`
 - the session is billed per request (an API key or a cloud provider)
 - one of your subscription usage windows is at 100%
 
 The other policies are **Ask before paid usage**, which shows Claude Code's own question dialog first, and **Allow paid usage**, which routes within an optional spend limit checked against the cost estimate.
 
-> Claude Code does not tell mods what your plan includes, or whether usage credits are on. If your plan doesn't include a model, Fable on Pro for example, and usage credits are enabled, Claude Code may bill those credits when that model is routed. Choose your roles with that in mind.
+> Claude Code does not tell mods what your plan includes or whether usage credits are on. The Fable check is specific to Subscription only and is not a guarantee against charges if you confirm access incorrectly or if your promotion expires during the session. For other models, the mod does not infer eligibility from your plan.
 
 ## Configuration
 
@@ -95,7 +97,7 @@ In the panel, **Save to → This project** stores an override for the current pr
 - **The desktop app's model menu can't show the roles.** That menu is drawn by the app, and mods can't add, rename or hide its rows. The mod tries Claude Code's documented custom menu entry (`ANTHROPIC_CUSTOM_MODEL_OPTION`), but in testing the desktop menu didn't show it. The footer chip is the in-app way in.
 - **Token savings haven't been measured.** No comparison against standard Claude Code has been run.
 - **Tested:**
-  - 44 tests in Claude Code's plugin test kit, covering routing, billing protection, fallback and the panel on the terminal and desktop surfaces
+  - Tests in Claude Code's plugin test kit, covering routing, billing protection, fallback and the panel on the terminal and desktop surfaces
   - in the desktop app: the footer chip and the panel open and work
 - **Not checked:** VS Code and mobile.
 

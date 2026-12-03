@@ -17,7 +17,7 @@ export const STATUS_TEXT: Record<ModelStatus, string> = {
   limit: 'Usage limit reached',
   unavailable: 'Unavailable',
   restricted: 'Restricted by organization',
-  unknown: 'Available',
+  unknown: 'Access unverified',
 }
 
 export const STATUS_SHORT: Record<ModelStatus, string> = {
@@ -28,7 +28,7 @@ export const STATUS_SHORT: Record<ModelStatus, string> = {
   limit: 'limit',
   unavailable: 'unavailable',
   restricted: 'restricted',
-  unknown: 'available',
+  unknown: 'unverified',
 }
 
 /**
@@ -79,12 +79,14 @@ export function decide(policy: BillingPolicy, family: Family, facts: Facts, spen
   if (status === 'limit') return { verdict: 'deny', status, reason: `${name} hit a rate or usage limit.` }
 
   let paidReason: string | undefined
-  // No plan gating: a model is routed unless the provider or the account's billing says otherwise.
+  // Known signs of paid usage take precedence over account confirmations.
   if (facts.billing === 'api' || facts.billing === 'cloud') paidReason = `this session is billed per request (${facts.billingSource})`
   else if (facts.limitReached) paidReason = 'a subscription usage window is at 100%, so more usage may draw on usage credits'
   else if (status === 'paid') paidReason = `the provider asked for paid usage for ${name}`
   else if (status === 'promo-credits') paidReason = `${name} runs on promotional credits, which can't be told apart from paid credits once they run out`
 
+  if (paidReason === undefined && policy === 'subscription-only' && family === 'fable' && status === 'unknown')
+    return { verdict: 'deny', status, reason: 'Subscription only: Fable access is unverified. Confirm included or promotional access with /models fable, or choose another model.' }
   if (paidReason === undefined) return { verdict: 'allow', status, reason: `${name}: routed.` }
   if (policy === 'subscription-only') return { verdict: 'deny', status, reason: `Subscription only: ${paidReason}.` }
   if (policy === 'ask') return { verdict: 'ask', status, reason: `${name} may use paid usage: ${paidReason}.` }

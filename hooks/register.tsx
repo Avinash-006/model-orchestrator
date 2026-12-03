@@ -9,7 +9,7 @@ import { FAMILIES, familyOf, isEnabled, LABEL, presetFor, ROLE_OPTIONS } from '.
 import { localTitle, names, namingPrompt } from './core/naming'
 import { hintText, orchestratorSection, resolve, sizeHint, WORKER_FOOTER } from './core/router'
 import { emptyUsage, fmt, premium, record, total } from './core/usage'
-import { loadConfig, observe, refreshFacts, resetConfig, saveConfig, spend } from './engine'
+import { confirmFable, loadConfig, observe, refreshFacts, resetConfig, saveConfig, spend } from './engine'
 import { band, chip, pane, type Actions } from './ui/views'
 
 // State refs: the scan reads them only from this file's own atom() calls.
@@ -155,6 +155,7 @@ const actions = ($: EngineInterface): Actions => ({
     void (async () => {
       opts = await resetConfig($, opts)
       await update($, APPROVALS, () => ({}))
+      await confirmFable($, undefined)
       await say($, 'Reset to defaults.')
       await refreshRoute($)
     })(),
@@ -207,7 +208,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'models',
       description: 'Choose orchestrator, worker and naming models (Model Orchestrator)',
-      argumentHint: '[status | name <text> | on | off | reset]',
+      argumentHint: '[status | fable | name <text> | on | off | reset]',
     })
     await refreshFacts($, true)
     await loadConfig($, opts)
@@ -257,6 +258,14 @@ export const register: Register = (on, options) => {
       return { text: 'Model Orchestrator panel opened.', isTextDisplayOnly: true }
     }
     if (sub === 'status') return { text: await statusText($), isTextDisplayOnly: true }
+    if (sub === 'fable') {
+      const [value] = rest
+      if (rest.length !== 1 || (value !== 'included' && value !== 'promotional' && value !== 'clear'))
+        return { text: 'Use /models fable included if your plan includes Fable, /models fable promotional for direct promotional access (not credits), or /models fable clear. Confirmations apply to this session only.', isTextDisplayOnly: true }
+      await confirmFable($, value === 'clear' ? undefined : value)
+      await refreshRoute($)
+      return { text: value === 'clear' ? 'Fable access confirmation cleared.' : 'Fable access confirmed for this session. Clear it if your plan or promotion changes.', isTextDisplayOnly: true }
+    }
     if (sub === 'on' || sub === 'off') {
       a.setPreset(sub === 'on' ? 'balanced' : 'standard')
       return { text: `Model Orchestrator ${sub === 'on' ? 'on (Balanced)' : 'off: Standard Claude behaviour'}.`, isTextDisplayOnly: true }
@@ -276,7 +285,7 @@ export const register: Register = (on, options) => {
         isTextDisplayOnly: true,
       }
     }
-    return { text: 'Usage: /models [status | name <text> | on | off | reset]', isTextDisplayOnly: true }
+    return { text: 'Usage: /models [status | fable | name <text> | on | off | reset]', isTextDisplayOnly: true }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => pane($, e, await cfgOf($), actions($)))
@@ -325,7 +334,9 @@ export const register: Register = (on, options) => {
     const facts = await refreshFacts($)
     const d = decide(cfg.billing, fam, facts, await spend($, cfg), await $.clock.now())
     if (HARD.has(d.status)) return { ...r, permissionDecision: 'deny', permissionDecisionReason: `Model Orchestrator: ${d.reason}` }
-    // Only positive evidence of paid usage asks; an unknown plan is the picker's own call.
+    if (fam === 'fable' && cfg.billing === 'subscription-only' && d.verdict !== 'allow')
+      return { ...r, permissionDecision: 'deny', permissionDecisionReason: `Model Orchestrator: ${d.reason}` }
+    // Other models still need positive evidence of paid usage before asking.
     const evidence = d.status === 'paid' || d.status === 'promo-credits' || facts.limitReached || facts.billing === 'api' || facts.billing === 'cloud'
     if (d.verdict !== 'allow' && evidence) return { ...r, permissionDecision: 'ask', permissionDecisionReason: `Model Orchestrator: ${d.reason}` }
     return r
@@ -365,6 +376,15 @@ export const register: Register = (on, options) => {
     const paused = (await read($, EFFECTIVE)).nativePick !== undefined
     const r = e.agentId === undefined && cfg && isEnabled(cfg) && !paused ? await read($, ROUTE) : null
     const target = r?.verdict === 'allow' && r.family && familyOf(e.model) !== r.family ? r.family : undefined
+    // A denied route may otherwise fall through to Claude Code's native model
+    // or a worker override. Check the actual candidate before any Fable request.
+    if (cfg && isEnabled(cfg) && cfg.billing === 'subscription-only' && familyOf(target ?? e.model) === 'fable') {
+      const d = decide(cfg.billing, 'fable', await refreshFacts($), await spend($, cfg), await $.clock.now())
+      if (d.verdict !== 'allow') {
+        await bump($, 'denied')
+        return { turnId: e.turnId, index: e.index, answer: d.reason, toolUses: [], stopReason: 'end_turn', usage: null }
+      }
+    }
     const res = yield* next(target ? { ...e, model: target } : e)
 
     const now = await $.clock.now()
