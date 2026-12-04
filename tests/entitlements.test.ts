@@ -49,11 +49,30 @@ describe('Pro', () => {
 })
 
 describe('promotions', () => {
-  test('no plan gating: each model is routed until the provider says otherwise', () => {
+  test('unverified Fable is blocked, but other model policies are unchanged', () => {
     const f = sub({ observed: { opus: err('billing_error') } })
-    expect(decide('subscription-only', 'fable', f, none, NOW).verdict).toBe('allow')
+    expect(decide('subscription-only', 'fable', f, none, NOW).verdict).toBe('deny')
+    expect(decide('allow-paid', 'fable', f, none, NOW).verdict).toBe('allow')
     expect(decide('subscription-only', 'sonnet', f, none, NOW).verdict).toBe('allow')
     expect(decide('subscription-only', 'opus', f, none, NOW).verdict).toBe('deny')
+  })
+  test('unverified Fable is denied for every role and only an approved fallback is used', () => {
+    const c = cfg({ preset: 'custom', roles: { orchestrator: 'fable', worker: 'fable', naming: 'fable' } })
+    for (const role of ['orchestrator', 'worker', 'naming'] as const) {
+      const r = resolve(role, c, sub(), none, {}, NOW)
+      expect(r.verdict).toBe('deny')
+      expect(r.reason).toContain('unverified')
+    }
+    const r = resolve('orchestrator', { ...c, autoFallback: true, approvedFallbacks: ['opus'] }, sub(), none, {}, NOW)
+    expect(r.family).toBe('opus')
+    expect(r.isFallback).toBe(true)
+  })
+  test('direct promotional access does not override known usage-credit risk', () => {
+    for (const f of [
+      sub({ attest: { fable: 'promotional' }, limitReached: true }),
+      sub({ attest: { fable: 'promotional' }, billing: 'api' }),
+      sub({ attest: { fable: 'promotional' }, observed: { fable: err('billing_error') } }),
+    ]) expect(decide('subscription-only', 'fable', f, none, NOW).verdict).toBe('deny')
   })
   test('a promotion for one Fable version: the provider rejecting the version routed overrides it', () => {
     const f = sub({ attest: { fable: 'promotional' }, observed: { fable: err('model_not_found') } })

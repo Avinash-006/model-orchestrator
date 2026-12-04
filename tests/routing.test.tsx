@@ -111,6 +111,47 @@ test('the native /model picker: a model the organization restricts is refused', 
   expect(r.permissionDecision).toBe('deny')
 })
 
+test('the native picker rejects unverified Fable under Subscription only', async ($, on) => {
+  world(on)
+  on('classic.PreModelSwitch', () => ({}))
+  await start($)
+  const r = await $.classic.PreModelSwitch({
+    from_model: 'claude-opus-test',
+    to_model: 'claude-fable-test',
+    requested_model: 'fable',
+    source: 'picker',
+    context_tokens: 0,
+    prompt_cache_warm: false,
+    cache_ttl: '5m',
+    estimated_cache_write_usd: 0,
+    pricing: 'default',
+  } as never)
+  expect(r.permissionDecision).toBe('deny')
+  expect(r.permissionDecisionReason).toContain('unverified')
+})
+
+test('unverified Fable cannot reach the provider through a worker override or stale promotion', async ($, on) => {
+  world(on, { attest: { fable: 'promotional' } })
+  const asked: string[] = []
+  on('turn.step', async function* (_, e) {
+    asked.push(e.model)
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: null } as never
+  })
+  await start($)
+  const step = async () => {
+    const it = $.turn.step({ turnId: 'w', index: 0, model: 'claude-fable-test', messageCount: 1, agentId: 'w9' })
+    return (await it.next()).value
+  }
+  expect((await step() as { answer?: string })?.answer).toContain('unverified')
+  expect(asked).toEqual([])
+  await ($ as any).command.run({ command: 'models', args: 'fable promotional' })
+  await step()
+  expect(asked).toEqual(['claude-fable-test'])
+  await ($ as any).command.run({ command: 'models', args: 'fable clear' })
+  expect((await step() as { answer?: string })?.answer).toContain('unverified')
+  expect(asked).toEqual(['claude-fable-test'])
+})
+
 test('the orchestrator step is rewritten to the chosen model only when eligible', async ($, on) => {
   world(on, { allowed: ['sonnet', 'haiku'] })
   const asked: string[] = []

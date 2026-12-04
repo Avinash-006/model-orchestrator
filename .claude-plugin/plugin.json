@@ -1,6 +1,6 @@
 {
   "name": "model-orchestrator",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Route the orchestrator, subagent workers and naming to the Claude models you choose, with billing protection.",
   "types": "./types/index.d.ts",
   "userConfig": {
